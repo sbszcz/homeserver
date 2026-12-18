@@ -29,6 +29,9 @@ services:
       - /container_data/kopia/cache:/app/cache
       - /container_data/kopia/logs:/app/logs
       - /container_data/kopia/restore:/restore
+      # RCLONE_CONFIG=/app/rclone/rclone.conf ist im Image vorbelegt. Ordner statt
+      # Einzeldatei, damit rclone erneuerte Tokens zurueckschreiben kann.
+      - /container_data/kopia/rclone:/app/rclone
       - /container_data/paperless/export:/data/paperless:ro
     secrets:
       - kopia_repository_password

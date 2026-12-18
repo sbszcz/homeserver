@@ -54,3 +54,24 @@
       value: "{{ kopia_server_password }}"
   loop_control:
     loop_var: secret_item
+
+- name: "Create kopia rclone config folder"
+  ansible.builtin.file:
+    path: "{{ kopia_data_dir }}/rclone"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# rclone schreibt erneuerte OAuth-Tokens selbst in diese Datei zurueck. Ansible
+# legt sie deshalb nur initial an und ueberschreibt sie nicht (force: false).
+# Token erneuern: Vault-Wert aktualisieren, Datei loeschen, Playbook ausfuehren.
+- name: "Write kopia rclone config"
+  ansible.builtin.template:
+    src: rclone.conf
+    dest: "{{ kopia_data_dir }}/rclone/rclone.conf"
+    owner: root
+    group: root
+    mode: "0600"
+    force: false
+  no_log: true
