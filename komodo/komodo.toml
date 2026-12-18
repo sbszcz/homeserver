@@ -104,6 +104,7 @@ alert_types = [
   "ServerMem",
   "ServerDisk",
   "StackStateChange",
+  "StackUnhealthy",
   "ContainerStateChange",
   "ResourceSyncPendingUpdates"
 ]

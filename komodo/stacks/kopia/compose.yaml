@@ -33,6 +33,19 @@ services:
     secrets:
       - kopia_repository_password
       - kopia_server_password
+    healthcheck:
+      # Die UI-Route akzeptiert Basic Auth (/api/* braucht ein Session-Cookie).
+      # Zugangsdaten per curl-Config ueber stdin, damit das Passwort nicht in
+      # der Prozessliste auftaucht.
+      test:
+        - CMD-SHELL
+        - >-
+          printf 'user = "admin:%s"\n' "$$(cat /run/secrets/kopia_server_password)"
+          | curl -fsS -o /dev/null -K - http://localhost:51515/
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
 secrets:
   kopia_repository_password:

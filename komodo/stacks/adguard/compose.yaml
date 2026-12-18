@@ -11,3 +11,12 @@ services:
     volumes:
       - /container_data/adguard/work:/opt/adguardhome/work
       - /container_data/adguard/conf:/opt/adguardhome/conf
+    healthcheck:
+      # Prueft Web-UI und DNS-Listener (TCP/53).
+      test:
+        - CMD-SHELL
+        - wget -q --spider http://127.0.0.1:3000/ && nc -z 127.0.0.1 53
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

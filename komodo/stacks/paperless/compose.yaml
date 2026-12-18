@@ -4,6 +4,12 @@ services:
     restart: unless-stopped
     volumes:
       - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
   db:
     image: docker.io/library/postgres:18
     restart: unless-stopped
@@ -16,6 +22,16 @@ services:
     secrets:
       - postgres_user
       - postgres_password
+    healthcheck:
+      # Mit echtem DB-User pruefen, sonst loggt Postgres bei jedem Check
+      # "role does not exist".
+      test:
+        - CMD-SHELL
+        - pg_isready -q -h localhost -d paperless -U "$$(cat /run/secrets/postgres_user)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
   gotenberg:
     image: docker.io/gotenberg/gotenberg:8
     restart: unless-stopped
@@ -25,19 +41,45 @@ services:
       - "gotenberg"
       - "--chromium-disable-javascript=true"
       - "--chromium-allow-list=file:///tmp/.*"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
   tika:
     # Auf Tika 3.x gepinnt: Tika 4.x hat den Multipart-Endpunkt /tika/form
     # entfernt, den Paperless (tika-client) nutzt -> 404 beim Parsen.
     image: docker.io/apache/tika:3.3.1.0
     restart: unless-stopped
+    healthcheck:
+      # Das Image enthaelt weder curl noch wget, daher HTTP-Request ueber
+      # bash /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9998
+          && printf 'GET /tika HTTP/1.0\r\n\r\n' >&3
+          && head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
   webserver:
     image: ghcr.io/paperless-ngx/paperless-ngx:latest
     restart: unless-stopped
+    # Healthcheck (curl auf :8000) bringt das Image bereits mit.
     depends_on:
-      - db
-      - broker
-      - gotenberg
-      - tika
+      db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+      tika:
+        condition: service_started
     ports:
       - "8010:8000"
     volumes:

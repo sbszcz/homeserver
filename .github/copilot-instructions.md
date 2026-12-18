@@ -80,6 +80,12 @@ Server `homie` aus.
 - Compose-Dateien der Komodo-Stacks unter `komodo/stacks/<name>/compose.yaml`
   sind statische Docker-Compose-Dateien (kein Jinja2); dynamische Werte werden
   über Umgebungsvariablen bzw. Host-seitig geschriebene Secret-Dateien eingebunden.
+- Jeder langlaufende Service in einem Komodo-Stack erhält einen `healthcheck`
+  (sofern das Image keinen eigenen mitbringt). Komodo wertet ihn aus: Der Stack
+  wird bei fehlschlagendem Check als `unhealthy` angezeigt und löst einen
+  `StackUnhealthy`-Alert aus. Vorher prüfen, welche Tools (`curl`, `wget`, `bash`)
+  im Image vorhanden sind. Abhängigkeiten per `depends_on` mit
+  `condition: service_healthy` warten lassen, wo der Dienst bereit sein muss.
 - Tasks haben aussagekräftige `name`-Felder; bei Stack-Bezug wird der Stack-Name
   eingebunden.
 - Immer **voll qualifizierte Modulnamen** verwenden
