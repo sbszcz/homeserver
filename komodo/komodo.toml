@@ -82,6 +82,16 @@ environment = """
   APPRISE_STATELESS_URLS=[[APPRISE_EMAIL_PROVIDER_URL]]
 """
 
+[[stack]]
+name = "kopia"
+deploy = true
+[stack.config]
+server = "homie"
+poll_for_updates = true
+linked_repo = "homeserver"
+run_directory = "komodo/stacks/kopia"
+file_paths = ["compose.yaml"]
+
 [[alerter]]
 name = "apprise"
 [alerter.config]

@@ -1,0 +1,3 @@
+---
+kopia_data_dir: "/home/{{ host_user }}/{{ container_data }}/kopia"
+kopia_secrets_dir: "/home/{{ host_user }}/{{ container_data }}/kopia/secrets"

@@ -1,0 +1,41 @@
+services:
+  kopia:
+    image: kopia/kopia:0.23.1
+    container_name: kopia
+    # hostname und USER bilden die Snapshot-Identitaet kopia@homie und duerfen
+    # sich nicht aendern, sonst greift die Retention nicht mehr.
+    hostname: homie
+    restart: unless-stopped
+    ports:
+      - "51515:51515"
+    # Kopia unterstuetzt keine _FILE-Variablen, daher liest ein Wrapper das
+    # UI-Passwort aus dem Docker-Secret. Niemals --without-password verwenden.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        export KOPIA_SERVER_PASSWORD="$$(cat /run/secrets/kopia_server_password)" &&
+        exec kopia server start
+        --insecure
+        --address=0.0.0.0:51515
+        --server-username=admin
+    environment:
+      TZ: Europe/Berlin
+      USER: kopia
+      # Image-Default ist false. Ohne gespeichertes Passwort kann der Server das
+      # Repository nach einem Neustart nicht oeffnen.
+      KOPIA_PERSIST_CREDENTIALS_ON_CONNECT: "true"
+    volumes:
+      - /container_data/kopia/config:/app/config
+      - /container_data/kopia/cache:/app/cache
+      - /container_data/kopia/logs:/app/logs
+      - /container_data/kopia/restore:/restore
+      - /container_data/paperless/export:/data/paperless:ro
+    secrets:
+      - kopia_repository_password
+      - kopia_server_password
+
+secrets:
+  kopia_repository_password:
+    file: /container_data/kopia/secrets/kopia_repository_password
+  kopia_server_password:
+    file: /container_data/kopia/secrets/kopia_server_password

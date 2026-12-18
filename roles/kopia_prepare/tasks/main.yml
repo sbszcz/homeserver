@@ -1,0 +1,56 @@
+---
+- name: "Create kopia data folder"
+  ansible.builtin.file:
+    path: "{{ kopia_data_dir }}"
+    state: directory
+    owner: "{{ host_user }}"
+    group: "{{ host_user }}"
+    mode: "0755"
+
+- name: "Create kopia sub folders"
+  ansible.builtin.file:
+    path: "{{ kopia_data_dir }}/{{ sub_directory }}"
+    state: directory
+    owner: "{{ host_user }}"
+    group: "{{ host_user }}"
+    mode: "0755"
+  loop:
+    - cache
+    - logs
+    - restore
+  loop_control:
+    loop_var: sub_directory
+
+# Kopia speichert hier mit KOPIA_PERSIST_CREDENTIALS_ON_CONNECT=true das
+# Repository-Passwort (repository.config.kopia-password).
+- name: "Create kopia config folder"
+  ansible.builtin.file:
+    path: "{{ kopia_data_dir }}/config"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "Create kopia secrets folder"
+  ansible.builtin.file:
+    path: "{{ kopia_secrets_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "Write kopia docker secrets"
+  ansible.builtin.copy:
+    content: "{{ secret_item.value }}"
+    dest: "{{ kopia_secrets_dir }}/{{ secret_item.name }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  loop:
+    - name: kopia_repository_password
+      value: "{{ kopia_repository_password }}"
+    - name: kopia_server_password
+      value: "{{ kopia_server_password }}"
+  loop_control:
+    loop_var: secret_item

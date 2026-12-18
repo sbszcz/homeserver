@@ -38,13 +38,16 @@
     group: "{{ host_user }}"
     mode: "0755"
 
+# Paperless laeuft im Container als paperless (uid 1001) und muss in consume
+# und export schreiben koennen. Der document_exporter bricht sonst schon beim
+# System-Check ab ("PAPERLESS_CONSUMPTION_DIR is not writeable").
 - name: "Create paperless sub folders"
   ansible.builtin.file:
     path: "{{ paperless_data_dir }}/{{ sub_directory }}"
     state: directory
     owner: "{{ host_user }}"
-    group: "{{ host_user }}"
-    mode: "0755"
+    group: paperless
+    mode: "0775"
   loop:
     - consume
     - export

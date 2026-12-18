@@ -17,3 +17,7 @@ http://adguard.homie.box {
 http://komodo.homie.box {
 	reverse_proxy host.docker.internal:9120
 }
+
+http://kopia.homie.box {
+	reverse_proxy host.docker.internal:51515
+}
