@@ -48,7 +48,7 @@
 
 - name: "Check whether the Komodo resource sync exists: {{ komodo_sync_name }}"
   ansible.builtin.set_fact:
-    komodo_sync_not_exists: "{{ komodo_sync_list.json | json_query('[?name == `' + komodo_sync_name + '`]') | length <= 0 }}"
+    komodo_sync_not_exists: "{{ komodo_sync_list.json | selectattr('name', 'equalto', komodo_sync_name) | list | length == 0 }}"
 
 - name: "Create Komodo resource sync '{{ komodo_sync_name }}'"
   ansible.builtin.uri:

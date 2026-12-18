@@ -1,6 +1,14 @@
 [tools]
+# Python is pinned here so the Ansible environment does not depend on the
+# system interpreter (ansible-core 2.20 supports Python 3.12-3.14).
+python = "3.14"
+uv = "0.13.17"
 ansible = "13.3.0"
-pipx = "1.8.0"
+"pypi:ansible-lint" = "26.11.1"
+
+[tasks.deps]
+description = 'Install Ansible Galaxy roles and collections'
+run = 'ansible-galaxy install -r requirements.yml'
 
 [tasks.ping]
 description = 'Ping my homeserver'
@@ -9,11 +17,12 @@ run = 'ansible all -i inventory.yml -m ping --vault-pass-file vault-key.sh --pri
 [tasks.run-playbook]
 alias = 'rp'
 description = 'Run playbook'
+depends = ['deps']
 run = 'ansible-playbook -i inventory.yml run.yml --ask-become-pass --vault-pass-file vault-key.sh'
 
 [tasks.lint]
 description = 'Lint playbooks with ansible-lint'
-run = 'pipx run ansible-lint'
+run = 'ansible-lint'
 
 # check mode does not work here because ansible.builtin.uri response does not contain status field
 # TODO: find check mode compatible way to handle this
