@@ -104,7 +104,8 @@ alert_types = [
   "ServerMem",
   "ServerDisk",
   "StackStateChange",
-  "StackUnhealthy",
+  # "StackUnhealthy" (Healthcheck-Alerts) erst nach Upgrade auf Komodo >= v2.4
+  # aktivieren, aeltere Versionen lehnen den Typ ab und die Sync schlaegt fehl.
   "ContainerStateChange",
   "ResourceSyncPendingUpdates"
 ]
