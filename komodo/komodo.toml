@@ -121,3 +121,14 @@ poll_for_updates = true
 linked_repo = "homeserver"
 run_directory = "komodo/stacks/caddy"
 file_paths = ["compose.yaml"]
+
+[[procedure]]
+name = "deploy-changed-stacks"
+[procedure.config]
+# Optional: regelmaessig ausfuehren. Ohne Zeitplan nur per Klick.
+# schedule = "every 5 minutes"
+[[procedure.config.stage]]
+name = "Deploy changed stacks"
+executions = [
+  { execution.type = "BatchDeployStackIfChanged", execution.params.pattern = "*" },
+]
