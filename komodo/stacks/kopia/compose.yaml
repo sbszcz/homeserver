@@ -2,8 +2,11 @@ services:
   kopia:
     image: kopia/kopia:0.23.1
     container_name: kopia
-    # hostname und USER bilden die Snapshot-Identitaet kopia@homie und duerfen
-    # sich nicht aendern, sonst greift die Retention nicht mehr.
+    # Die Snapshot-Identitaet ist root@homie. Kopia hat sie beim Anlegen des
+    # Repositorys in /app/config/repository.config gespeichert und nutzt sie seitdem
+    # fuer CLI und Server. Nach einem Neuverbinden muss sie per
+    # --override-username=root --override-hostname=homie erhalten bleiben, sonst
+    # entsteht eine neue Quelle und die Retention greift nicht mehr.
     hostname: homie
     restart: unless-stopped
     ports:
@@ -20,7 +23,6 @@ services:
         --server-username=admin
     environment:
       TZ: Europe/Berlin
-      USER: kopia
       # Image-Default ist false. Ohne gespeichertes Passwort kann der Server das
       # Repository nach einem Neustart nicht oeffnen.
       KOPIA_PERSIST_CREDENTIALS_ON_CONNECT: "true"
