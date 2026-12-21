@@ -17,9 +17,25 @@
   loop:
     - keys
     - backups
+    - mongo
+    - stacks
+  loop_control:
+    loop_var: sub_directory
+
+# Die Mongo-Ordner gehoeren bewusst nicht 'host_user': Der mongo-Entrypoint
+# chownt sie bei jedem Containerstart auf den User 'mongodb' (uid 999). Ein
+# abweichender Owner fuehrt sonst bei jedem Lauf zu 'changed' und verhindert,
+# dass mongod im obersten Ordner neue Dateien anlegen kann.
+- name: Create komodo mongo folders owned by mongodb container user
+  ansible.builtin.file:
+    path: "{{ komodo_data_dir }}/{{ sub_directory }}"
+    state: directory
+    owner: "{{ komodo_mongo_uid }}"
+    group: "{{ komodo_mongo_gid }}"
+    mode: "0755"
+  loop:
     - mongo/data
     - mongo/config
-    - stacks
   loop_control:
     loop_var: sub_directory
 

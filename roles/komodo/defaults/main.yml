@@ -7,6 +7,11 @@ komodo_root_directory: "/{{ container_data }}/komodo"
 komodo_title: "Komodo"
 komodo_timezone: "Europe/Berlin"
 
+# UID/GID des Users 'mongodb' im offiziellen mongo-Image. Der Entrypoint des
+# Containers chownt /data/db und /data/configdb beim Start auf diese UID.
+komodo_mongo_uid: "999"
+komodo_mongo_gid: "999"
+
 # Git-Provider / Bootstrap der ResourceSync
 komodo_git_provider: "github.com"
 komodo_git_account: "sbszcz"
