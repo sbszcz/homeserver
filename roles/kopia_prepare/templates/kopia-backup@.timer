@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Taeglicher Kopia-Backup-Lauf %i
+
+[Timer]
+OnCalendar={{ kopia_backup_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

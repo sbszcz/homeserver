@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Kopia-Integritaetspruefung (Stichprobe aus Google Drive)
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=kopia-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker exec kopia kopia snapshot verify --verify-files-percent={{ kopia_verify_files_percent }}
+TimeoutStartSec={{ kopia_backup_timeout }}

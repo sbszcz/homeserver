@@ -75,3 +75,59 @@
     mode: "0600"
     force: false
   no_log: true
+
+- name: "Write kopia backup scripts"
+  ansible.builtin.template:
+    src: kopia-backup.sh
+    dest: "/usr/local/bin/kopia-backup-{{ backup_job.name }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ kopia_backup_jobs }}"
+  loop_control:
+    loop_var: backup_job
+    label: "{{ backup_job.name }}"
+
+- name: "Write kopia notify script"
+  ansible.builtin.template:
+    src: kopia-notify.sh
+    dest: /usr/local/bin/kopia-notify
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Write kopia systemd units"
+  ansible.builtin.template:
+    src: "{{ unit_file }}"
+    dest: "/etc/systemd/system/{{ unit_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - kopia-backup@.service
+    - kopia-backup@.timer
+    - kopia-verify.service
+    - kopia-verify.timer
+    - kopia-notify@.service
+  loop_control:
+    loop_var: unit_file
+  notify: Reload systemd
+
+- name: "Reload systemd before enabling kopia timers"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Enable kopia backup timers"
+  ansible.builtin.systemd:
+    name: "kopia-backup@{{ backup_job.name }}.timer"
+    enabled: true
+    state: started
+  loop: "{{ kopia_backup_jobs }}"
+  loop_control:
+    loop_var: backup_job
+    label: "{{ backup_job.name }}"
+
+- name: "Enable kopia verify timer"
+  ansible.builtin.systemd:
+    name: kopia-verify.timer
+    enabled: true
+    state: started

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Kopia-Fehlermeldung an Apprise fuer %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kopia-notify %i

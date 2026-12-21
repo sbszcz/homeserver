@@ -1,3 +1,37 @@
 ---
 kopia_data_dir: "/home/{{ host_user }}/{{ container_data }}/kopia"
 kopia_secrets_dir: "/home/{{ host_user }}/{{ container_data }}/kopia/secrets"
+
+# Automatisierung (systemd-Timer auf dem Host)
+# 00:40: Die Diskstation laeuft dann ohnehin (Home-Assistant-Backup).
+kopia_backup_calendar: "*-*-* 00:40:00"
+# Obergrenze fuer einen kompletten Lauf: NAS abwarten + Platten wecken + Vorbereitung
+# + Snapshot. Danach bricht systemd ab und kopia-notify@ meldet den Fehler.
+kopia_backup_timeout: "60min"
+
+kopia_nas_host: diskstation
+kopia_nas_wait_seconds: 600
+kopia_nas_wake_seconds: 600
+
+# Bewusst localhost statt apprise.homie.box: Die Fehlermeldung soll nicht
+# zusaetzlich von DNS (AdGuard) und Caddy abhaengen.
+kopia_apprise_url: "http://localhost:8000/notify/kopia"
+
+kopia_verify_calendar: "Sun *-*-* 05:00:00"
+kopia_verify_files_percent: 10
+
+# Ein Eintrag pro Backup-Quelle im Repository gdrive:homie-kopia.
+#   name:      Instanzname fuer kopia-backup@<name>.service/.timer
+#   container: Container, in dem der Vorbereitungsbefehl laeuft
+#   command:   Vorbereitungsbefehl (erzeugt einen konsistenten Stand der Daten)
+#   timeout:   Sekunden fuer den Vorbereitungsbefehl; "timeout" laeuft im Container,
+#              damit der Prozess dort wirklich beendet wird
+#   source:    Kopia-Quellpfad im Kopia-Container (Teil der Quell-Identitaet!)
+#   wake_path: optional; Pfad auf dem NAS, der vorher geweckt werden muss
+kopia_backup_jobs:
+  - name: paperless
+    container: paperless-webserver-1
+    command: "document_exporter ../export --delete --compare-checksums --compare-json --no-progress-bar"
+    timeout: 30
+    source: /data/paperless
+    wake_path: /mnt/diskstation/paperless/media/documents

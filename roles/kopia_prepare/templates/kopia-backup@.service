@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Kopia-Backup %i (Vorbereitung und Snapshot)
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=kopia-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kopia-backup-%i
+TimeoutStartSec={{ kopia_backup_timeout }}
