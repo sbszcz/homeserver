@@ -21,3 +21,7 @@ http://komodo.homie.box {
 http://kopia.homie.box {
 	reverse_proxy host.docker.internal:51515
 }
+
+http://apprise.homie.box {
+	reverse_proxy host.docker.internal:8000
+}
