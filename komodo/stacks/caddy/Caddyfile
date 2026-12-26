@@ -25,3 +25,7 @@ http://kopia.homie.box {
 http://apprise.homie.box {
 	reverse_proxy host.docker.internal:8000
 }
+
+http://grafana.homie.box {
+	reverse_proxy host.docker.internal:3001
+}

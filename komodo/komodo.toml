@@ -92,6 +92,20 @@ linked_repo = "homeserver"
 run_directory = "komodo/stacks/kopia"
 file_paths = ["compose.yaml"]
 
+# Konfiguration (prometheus.yml, Grafana-Provisioning, Dashboards) liegt neben der
+# compose.yaml. force_recreate: Jedes Redeploy erstellt die Container neu, damit
+# reine Konfigurationsaenderungen sicher gelesen werden.
+[[stack]]
+name = "monitoring"
+deploy = true
+[stack.config]
+server = "homie"
+poll_for_updates = true
+linked_repo = "homeserver"
+run_directory = "komodo/stacks/monitoring"
+file_paths = ["compose.yaml"]
+force_recreate = true
+
 [[alerter]]
 name = "apprise"
 [alerter.config]

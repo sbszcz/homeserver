@@ -1,0 +1,126 @@
+{
+  "title": "NAS-Ruhe",
+  "uid": "nas-ruhe",
+  "description": "Zugriffe von homie auf die Diskstation, nur aus lokalen Zahlen (NFS-Client-Statistik, systemd). Siehe plan/monitoring.md, NAS-Ruhe-Test.",
+  "tags": ["homeserver", "nas"],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "time": { "from": "now-2d", "to": "now" },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Hinweis",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "Im Leerlauf sind die Mounts unter `/mnt/diskstation` ausgehängt (Automount, 10 min Leerlauf-Timeout). **Eingehängt** heißt: Ein Prozess auf homie hat auf das NAS zugegriffen. Erwartet sind Zugriffe nur um das Backup (00:40) und bei Nutzung von Paperless oder Immich. Ein regelmäßiges Muster (z. B. alle 30 s oder stündlich) deutet auf das Monitoring hin."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Eingehängte NFS-Mounts",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(node_systemd_unit_state{name=~\"mnt-diskstation-.+[.]mount\", state=\"active\"})",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "state-timeline",
+      "title": "NFS-Mounts: eingehängt oder ausgehängt",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max by (name) (node_systemd_unit_state{name=~\"mnt-diskstation-.+[.]mount\", state=\"active\"})",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "ausgehängt", "color": "green" },
+                "1": { "text": "eingehängt", "color": "yellow" }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "legend": { "showLegend": false }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "NFS-Anfragen von homie je Operation (pro Sekunde)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (method) (rate(node_nfs_requests_total[5m])) > 0",
+          "legendFormat": "{{method}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["max", "sum"] },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    }
+  ]
+}

@@ -12,6 +12,7 @@
 
     - role: docker
 
+    - role: monitoring_prepare
     - role: paperless_prepare
     - role: kopia_prepare
     - role: homeassistant_prepare

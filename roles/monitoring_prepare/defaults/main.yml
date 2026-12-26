@@ -1,0 +1,31 @@
+---
+monitoring_data_dir: "/home/{{ host_user }}/{{ container_data }}/monitoring"
+monitoring_secrets_dir: "/home/{{ host_user }}/{{ container_data }}/monitoring/secrets"
+
+# UIDs der Prozesse in den Images: prom/prometheus laeuft als nobody,
+# grafana/grafana als grafana (Gruppe root).
+monitoring_prometheus_uid: "65534"
+monitoring_prometheus_gid: "65534"
+monitoring_grafana_uid: "472"
+monitoring_grafana_gid: "0"
+
+# Optionen fuer den nativen node_exporter (Ubuntu-Paket prometheus-node-exporter).
+# Die systemd-Unit zerlegt $ARGS nur an Leerzeichen: keine Anfuehrungszeichen,
+# keine Backslashes und kein "$" in den Werten. Die Regex-Ausdruecke sind deshalb
+# nur vorne verankert (Praefix-Treffer).
+#
+# NAS-Ruhe:
+# - filesystem-Collector schliesst NFS per Typ und per Mountpoint aus, damit kein
+#   statfs das NAS erreicht.
+# - Mount-Units unter /mnt/diskstation werden nur ueber systemd (D-Bus) abgefragt.
+#   Dafuer ist "mount|automount" aus dem Standard-Ausschluss entfernt.
+# - mountstats-Collector bleibt aus, der nfs-Collector (lokale Zaehler aus
+#   /proc/net/rpc/nfs) bleibt an.
+monitoring_node_exporter_args:
+  # Pfad ueber den Bind-Mount, falls die Unit /home sperrt
+  - "--collector.textfile.directory=/{{ container_data }}/monitoring/textfile"
+  - "--collector.systemd"
+  - "--collector.systemd.unit-include=(kopia-.+|docker|ssh|prometheus-node-exporter|mnt-diskstation-.+)[.](service|timer|mount|automount)"
+  - "--collector.systemd.unit-exclude=.+[.](device|scope|slice)"
+  - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup|configfs|debugfs|devpts|devtmpfs|erofs|fusectl|hugetlbfs|iso9660|mqueue|nfs|nsfs|overlay|proc|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)"
+  - "--collector.filesystem.mount-points-exclude=^/(dev|proc|run/credentials/|sys|var/lib/docker/|var/lib/containers/storage/|mnt/diskstation)"

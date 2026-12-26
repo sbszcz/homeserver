@@ -1,0 +1,14 @@
+---
+apiVersion: 1
+
+# Dashboards kommen aus dem Repo (komodo/stacks/monitoring/grafana/dashboards).
+# In der UI nicht speicherbar: Aenderungen per Export -> JSON ins Repo.
+providers:
+  - name: homeserver
+    folder: Homeserver
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards

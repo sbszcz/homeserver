@@ -1,0 +1,83 @@
+---
+- name: "Create monitoring data folder"
+  ansible.builtin.file:
+    path: "{{ monitoring_data_dir }}"
+    state: directory
+    owner: "{{ host_user }}"
+    group: "{{ host_user }}"
+    mode: "0755"
+
+- name: "Create monitoring prometheus data folder"
+  ansible.builtin.file:
+    path: "{{ monitoring_data_dir }}/prometheus"
+    state: directory
+    owner: "{{ monitoring_prometheus_uid }}"
+    group: "{{ monitoring_prometheus_gid }}"
+    mode: "0755"
+
+- name: "Create monitoring grafana data folder"
+  ansible.builtin.file:
+    path: "{{ monitoring_data_dir }}/grafana"
+    state: directory
+    owner: "{{ monitoring_grafana_uid }}"
+    group: "{{ monitoring_grafana_gid }}"
+    mode: "0755"
+
+# Host-Skripte (root) schreiben hier .prom-Dateien, node_exporter liest sie.
+- name: "Create monitoring textfile folder"
+  ansible.builtin.file:
+    path: "{{ metrics_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Create monitoring secrets folder"
+  ansible.builtin.file:
+    path: "{{ monitoring_secrets_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# 0644: Grafana liest das Secret im Container als uid 472. Der Ordner bleibt 0700.
+- name: "Write monitoring docker secrets"
+  ansible.builtin.copy:
+    content: "{{ secret_item.value }}"
+    dest: "{{ monitoring_secrets_dir }}/{{ secret_item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+  no_log: true
+  loop:
+    - name: grafana_admin_password
+      value: "{{ monitoring_grafana_admin_password }}"
+  loop_control:
+    loop_var: secret_item
+
+# Ohne Recommends: die Zusatz-Collectors (prometheus-node-exporter-collectors)
+# werden nicht gebraucht.
+- name: "Install prometheus-node-exporter"
+  ansible.builtin.apt:
+    name:
+      - prometheus-node-exporter
+      - dbus
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: "Configure prometheus-node-exporter"
+  ansible.builtin.template:
+    src: prometheus-node-exporter
+    dest: /etc/default/prometheus-node-exporter
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart prometheus-node-exporter
+
+- name: "Enable prometheus-node-exporter"
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started

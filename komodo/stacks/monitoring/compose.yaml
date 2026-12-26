@@ -1,0 +1,63 @@
+---
+# Monitoring: Prometheus und Grafana. node_exporter laeuft nativ auf dem Host
+# (roles/monitoring_prepare), damit kein Container die NFS-Mounts sieht.
+# NAS-Ruhe (plan/monitoring.md, R2): kein Container mountet / oder /mnt/diskstation.
+# Konfiguration als Ordner gemountet, damit Aenderungen nach git pull ankommen.
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+      - --storage.tsdb.retention.size=5GB
+    # Keine Anmeldung in Prometheus: nur lokal erreichbar (SSH-Tunnel).
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - /container_data/monitoring/prometheus:/prometheus
+    healthcheck:
+      # BusyBox-Image: wget vorhanden, curl nicht.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SERVER_ROOT_URL: "http://grafana.homie.box"
+      GF_SECURITY_ADMIN_USER: admin
+      # Wirkt nur beim ersten Start (leere Datenbank).
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - /container_data/monitoring/grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    secrets:
+      - grafana_admin_password
+    healthcheck:
+      # Alpine-Image: curl vorhanden.
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+secrets:
+  grafana_admin_password:
+    file: /container_data/monitoring/secrets/grafana_admin_password

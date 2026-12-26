@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Optionen fuer prometheus-node-exporter, gelesen von der systemd-Unit des Pakets
+# (EnvironmentFile, ExecStart=... $ARGS). Werte kommen aus
+# monitoring_node_exporter_args in roles/monitoring_prepare/defaults/main.yml.
+ARGS="{{ monitoring_node_exporter_args | join(' ') }}"
