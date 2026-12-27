@@ -22,6 +22,10 @@ kopia_apprise_url: "http://localhost:8000/notify/kopia"
 kopia_verify_calendar: "Sun *-*-* 05:00:00 Europe/Berlin"
 kopia_verify_files_percent: 10
 
+# Textfile-Verzeichnis des node_exporter (monitoring_prepare). Die Kopia-Skripte
+# schreiben dort Lauf- und Phasen-Metriken. Fehlt es, wird nichts geschrieben.
+kopia_metrics_dir: "{{ metrics_textfile_dir }}"
+
 # Ein Eintrag pro Backup-Quelle im Repository gdrive:homie-kopia.
 #   name:      Instanzname fuer kopia-backup@<name>.service/.timer
 #   container: Container, in dem der Vorbereitungsbefehl laeuft

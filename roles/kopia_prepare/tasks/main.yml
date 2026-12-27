@@ -96,6 +96,14 @@
     group: root
     mode: "0755"
 
+- name: "Write kopia job metrics script"
+  ansible.builtin.template:
+    src: kopia-job-metrics.sh
+    dest: /usr/local/bin/kopia-job-metrics
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: "Write kopia systemd units"
   ansible.builtin.template:
     src: "{{ unit_file }}"

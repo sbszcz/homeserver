@@ -8,4 +8,7 @@ OnFailure=kopia-notify@%n.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/kopia-backup-%i
+# Metriken zum Lauf (auch bei Fehler oder Timeout); "-": Fehler hier aendern nichts
+# am Ergebnis des Backups.
+ExecStopPost=-/usr/local/bin/kopia-job-metrics %n
 TimeoutStartSec={{ kopia_backup_timeout }}
