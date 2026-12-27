@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Kopia-Metriken fuer das Monitoring (Snapshots, Repository, Google Drive)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/kopia-metrics-collect
+TimeoutStartSec={{ kopia_metrics_timeout }}

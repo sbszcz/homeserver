@@ -26,6 +26,15 @@ kopia_verify_files_percent: 10
 # schreiben dort Lauf- und Phasen-Metriken. Fehlt es, wird nichts geschrieben.
 kopia_metrics_dir: "{{ metrics_textfile_dir }}"
 
+# kopia-metrics-collect: Snapshots, Repository-Groesse und Drive-Kontingent.
+# Laeuft stuendlich mit zufaelliger Verzoegerung und zusaetzlich nach jedem Backup.
+kopia_metrics_calendar: "hourly"
+kopia_metrics_randomized_delay: "10min"
+kopia_metrics_timeout: "10min"
+# Name des rclone-Remotes (rclone.conf) und Pfad des Repositorys darin
+kopia_rclone_remote: gdrive
+kopia_rclone_repo_path: homie-kopia
+
 # Ein Eintrag pro Backup-Quelle im Repository gdrive:homie-kopia.
 #   name:      Instanzname fuer kopia-backup@<name>.service/.timer
 #   container: Container, in dem der Vorbereitungsbefehl laeuft

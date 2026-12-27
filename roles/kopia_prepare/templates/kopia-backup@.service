@@ -11,4 +11,6 @@ ExecStart=/usr/local/bin/kopia-backup-%i
 # Metriken zum Lauf (auch bei Fehler oder Timeout); "-": Fehler hier aendern nichts
 # am Ergebnis des Backups.
 ExecStopPost=-/usr/local/bin/kopia-job-metrics %n
+# Snapshot- und Repository-Werte direkt nach dem Backup aktualisieren.
+ExecStopPost=-/usr/bin/systemctl start --no-block kopia-metrics.service
 TimeoutStartSec={{ kopia_backup_timeout }}

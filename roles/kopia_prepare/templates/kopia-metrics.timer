@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Stuendliche Kopia-Metriken fuer das Monitoring
+
+[Timer]
+OnCalendar={{ kopia_metrics_calendar }}
+RandomizedDelaySec={{ kopia_metrics_randomized_delay }}
+
+[Install]
+WantedBy=timers.target

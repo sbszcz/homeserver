@@ -104,6 +104,20 @@
     group: root
     mode: "0755"
 
+# jq wertet in kopia-metrics-collect die JSON-Ausgaben von Kopia und rclone aus.
+- name: "Install kopia metrics dependencies"
+  ansible.builtin.apt:
+    name: jq
+    state: present
+
+- name: "Write kopia metrics collect script"
+  ansible.builtin.template:
+    src: kopia-metrics-collect.sh
+    dest: /usr/local/bin/kopia-metrics-collect
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: "Write kopia systemd units"
   ansible.builtin.template:
     src: "{{ unit_file }}"
@@ -117,6 +131,8 @@
     - kopia-verify.service
     - kopia-verify.timer
     - kopia-notify@.service
+    - kopia-metrics.service
+    - kopia-metrics.timer
   loop_control:
     loop_var: unit_file
   notify: Reload systemd
@@ -137,5 +153,11 @@
 - name: "Enable kopia verify timer"
   ansible.builtin.systemd:
     name: kopia-verify.timer
+    enabled: true
+    state: started
+
+- name: "Enable kopia metrics timer"
+  ansible.builtin.systemd:
+    name: kopia-metrics.timer
     enabled: true
     state: started
