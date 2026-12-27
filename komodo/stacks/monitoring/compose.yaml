@@ -44,6 +44,11 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
+      # Uhrzeiten in den Alarm-E-Mails in deutscher Zeit
+      TZ: Europe/Berlin
+    # Alarme gehen an Apprise auf dem Host (Port 8000), bewusst ohne DNS und Caddy.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - /container_data/monitoring/grafana:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro

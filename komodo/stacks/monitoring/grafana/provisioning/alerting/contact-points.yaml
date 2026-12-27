@@ -1,0 +1,18 @@
+---
+# Alarme gehen per Webhook an Apprise (Schluessel "monitoring", E-Mail).
+# Bewusst host.docker.internal:8000 statt apprise.homie.box: Die Meldung soll nicht
+# zusaetzlich von DNS (AdGuard) und Caddy abhaengen (wie bei kopia-notify).
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Apprise
+    receivers:
+      - uid: apprise-monitoring
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://host.docker.internal:8000/notify/monitoring
+          httpMethod: POST
+          payload:
+            template: '{{ template "apprise.payload" . }}'

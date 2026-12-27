@@ -1,0 +1,282 @@
+---
+# Alarmregeln zum Backup (plan/monitoring.md, Inkrement 5).
+# Bewusst KEIN Alarm "Backup fehlgeschlagen": Das meldet kopia-notify mit Log (F6).
+# Aufbau je Regel: A = PromQL (instant), B = letzter Wert, C = Schwelle auf B.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: backup
+    folder: Backup
+    interval: 1m
+    rules:
+      - uid: backup-ueberfaellig
+        title: Backup überfällig
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'time() - kopia_job_last_success_timestamp_seconds{unit=~"kopia-backup@.+"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [93600] }
+        # Fehlt die Metrik ganz (Datei geloescht, Skript kaputt), ist das auch ein Alarm.
+        noDataState: Alerting
+        execErrState: Error
+        for: 1m
+        labels:
+          severity: kritisch
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "1"
+          summary: 'Kein erfolgreiches Backup seit {{ humanizeDuration $values.B.Value }} ({{ $labels.unit }}).'
+          description: >-
+            Erwartet ist ein Lauf täglich um 00:40. Prüfen auf homie:
+            systemctl list-timers "kopia-backup@*" und
+            journalctl -u {{ $labels.unit }} --since yesterday.
+            Siehe Backup-Handbuch, Abschnitt Fehlerbehebung.
+
+      - uid: backup-pruefung-ueberfaellig
+        title: Backup-Prüfung überfällig
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'time() - kopia_job_last_success_timestamp_seconds{unit="kopia-verify.service"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [691200] }
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        labels:
+          severity: warnung
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "3"
+          summary: 'Keine erfolgreiche Integritätsprüfung seit {{ humanizeDuration $values.B.Value }}.'
+          description: >-
+            Die Prüfung läuft sonntags um 05:00. Prüfen auf homie:
+            systemctl list-timers kopia-verify.timer und
+            journalctl -u kopia-verify.service -n 30.
+
+      - uid: backup-drive-nicht-erreichbar
+        title: Google Drive nicht erreichbar
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'rclone_remote_up'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        # Der Collector laeuft stuendlich: 2 h entsprechen zwei Laeufen hintereinander.
+        for: 2h
+        labels:
+          severity: kritisch
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "5"
+          summary: 'Google Drive ({{ $labels.remote }}) ist per rclone seit mindestens 2 Stunden nicht erreichbar.'
+          description: >-
+            Die nächsten Backups werden scheitern. Mögliche Ursachen: Zugriff im
+            Google-Konto widerrufen, OAuth-Client gelöscht, Störung bei Google.
+            Test auf homie: docker exec kopia rclone lsd gdrive: .
+            Siehe Backup-Handbuch, Abschnitt Wartung.
+
+      - uid: backup-drive-kontingent
+        title: Google-Drive-Kontingent knapp
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '100 * (rclone_remote_quota_used_bytes + rclone_remote_quota_other_bytes) / rclone_remote_quota_total_bytes'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [80] }
+        noDataState: OK
+        execErrState: Error
+        for: 1h
+        labels:
+          severity: warnung
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "7"
+          summary: 'Google-Drive-Kontingent zu {{ humanize $values.B.Value }} % belegt (inkl. Gmail und Google Fotos).'
+          description: 'Bei vollem Kontingent scheitern die Backups. Platz schaffen in Google Drive, Gmail oder Google Fotos; Papierkorb leeren.'
+
+      - uid: backup-metriken-veraltet
+        title: Backup-Metriken veraltet
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'time() - max(kopia_metrics_last_collect_timestamp_seconds)'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [10800] }
+        noDataState: Alerting
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: warnung
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "6"
+          summary: 'kopia-metrics-collect ist seit {{ humanizeDuration $values.B.Value }} nicht gelaufen.'
+          description: >-
+            Snapshot- und Drive-Werte im Dashboard sind veraltet. Prüfen auf homie:
+            systemctl list-timers kopia-metrics.timer und
+            journalctl -u kopia-metrics.service -n 20.
+
+      - uid: backup-snapshots-nicht-ermittelbar
+        title: Snapshots nicht ermittelbar
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'kopia_metrics_collect_success{part="snapshots"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 3h
+        labels:
+          severity: warnung
+        annotations:
+          __dashboardUid__: backup
+          __panelId__: "6"
+          summary: 'kopia-metrics-collect kann die Snapshots seit mindestens 3 Stunden nicht ermitteln.'
+          description: >-
+            docker exec kopia kopia snapshot list scheitert. Läuft der Container
+            kopia? Prüfen auf homie: docker ps --filter name=kopia und
+            journalctl -u kopia-metrics.service -n 20.

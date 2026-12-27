@@ -1,0 +1,54 @@
+---
+# Benachrichtigungsvorlage fuer Apprise (Custom Payload des Webhooks).
+# Apprise erwartet unter /notify/<key> JSON mit title, body, type und format.
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: apprise
+    template: |
+      {{ define "apprise.title" -}}
+      [homie] {{ if eq .Status "firing" }}Alarm{{ else }}Entwarnung{{ end }}: {{ .CommonLabels.alertname }}
+      {{- if gt (len .Alerts) 1 }} ({{ len .Alerts }}){{ end }}
+      {{- end }}
+
+      {{ define "apprise.type" -}}
+      {{ if eq .Status "resolved" }}success{{ else if eq .CommonLabels.severity "warnung" }}warning{{ else }}failure{{ end }}
+      {{- end }}
+
+      {{ define "apprise.body" -}}
+      {{ range .Alerts -}}
+      **{{ if eq .Status "firing" }}Alarm{{ else }}Entwarnung{{ end }}: {{ .Labels.alertname }}**
+
+      {{ if eq .Status "firing" -}}
+      {{ with .Annotations.summary }}{{ . }}
+
+      {{ end -}}
+      {{ with .Annotations.description }}{{ . }}
+
+      {{ end -}}
+      {{ else -}}
+      Das Problem besteht nicht mehr.
+
+      {{ end -}}
+      - **Schwere:** {{ or .Labels.severity "unbekannt" }}
+      - **Seit:** {{ .StartsAt.Local.Format "02.01.2006 15:04" }}
+      {{- if eq .Status "resolved" }}
+      - **Behoben:** {{ .EndsAt.Local.Format "02.01.2006 15:04" }}
+      {{- end }}
+      {{- with .DashboardURL }}
+      - **Dashboard:** {{ . }}
+      {{- end }}
+
+      {{ end -}}
+      Alarme in Grafana: {{ .ExternalURL }}alerting/list
+      {{- end }}
+
+      {{ define "apprise.payload" -}}
+      {{ coll.Dict
+        "title" (tmpl.Exec "apprise.title" .)
+        "body" (tmpl.Exec "apprise.body" .)
+        "type" (tmpl.Exec "apprise.type" .)
+        "format" "markdown"
+        | data.ToJSON }}
+      {{- end }}

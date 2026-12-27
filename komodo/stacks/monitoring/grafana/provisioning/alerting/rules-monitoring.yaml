@@ -1,0 +1,92 @@
+---
+# Alarmregeln zum Monitoring selbst (plan/monitoring.md, Inkrement 5).
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: monitoring
+    folder: Monitoring
+    interval: 1m
+    rules:
+      - uid: monitoring-target-down
+        title: Prometheus-Ziel nicht erreichbar
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'up'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: kritisch
+        annotations:
+          summary: 'Prometheus erreicht {{ $labels.job }} ({{ $labels.instance }}) seit 5 Minuten nicht.'
+          description: 'Job node: auf homie systemctl status prometheus-node-exporter. Jobs prometheus und grafana: Stack monitoring in Komodo prüfen.'
+
+      - uid: monitoring-textfile-fehler
+        title: Textfile-Metriken fehlerhaft
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'node_textfile_scrape_error'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        labels:
+          severity: warnung
+        annotations:
+          summary: 'node_exporter kann eine Datei im Textfile-Verzeichnis nicht lesen.'
+          description: >-
+            Betroffen sind die Backup-Metriken. Prüfen auf homie:
+            ls -l /container_data/monitoring/textfile und
+            journalctl -u prometheus-node-exporter -n 20.
