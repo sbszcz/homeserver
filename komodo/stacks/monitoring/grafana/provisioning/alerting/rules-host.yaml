@@ -1,0 +1,327 @@
+---
+# Alarmregeln fuer Host und Dienste (plan/monitoring.md, Inkrement 6).
+# Aufbau je Regel: A = PromQL (instant), B = letzter Wert, C = Schwelle auf B.
+# __dashboardUid__ nur zusammen mit __panelId__ setzen, sonst startet Grafana nicht.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: host
+    folder: Host
+    interval: 1m
+    rules:
+      # /container_data ist ein Bind-Mount auf dasselbe Dateisystem wie /home und wuerde
+      # doppelt melden; NFS ist im node_exporter ohnehin ausgeschlossen (NAS-Ruhe).
+      - uid: host-dateisystem-voll
+        title: Dateisystem fast voll
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                100 * (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs", mountpoint!="/container_data"}
+                / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs", mountpoint!="/container_data"})
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [85] }
+        noDataState: OK
+        execErrState: Error
+        for: 15m
+        labels:
+          severity: warnung
+        annotations:
+          summary: 'Dateisystem {{ $labels.mountpoint }} zu {{ humanize $values.B.Value }} % belegt.'
+          description: >-
+            Prüfen auf homie: df -h {{ $labels.mountpoint }} und
+            sudo du -xh --max-depth=1 {{ $labels.mountpoint }} | sort -h | tail.
+            Häufige Ursachen: alte Docker-Images (docker image prune), Logs, Prometheus-Daten.
+
+      - uid: host-dateisystem-trend
+        title: Dateisystem läuft voll
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 21600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: >-
+                predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs", mountpoint!="/container_data"}[6h], 7 * 86400)
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        # Kurzzeitige Spitzen (z. B. Image-Pull) sollen nicht melden.
+        for: 2h
+        labels:
+          severity: warnung
+        annotations:
+          summary: 'Dateisystem {{ $labels.mountpoint }} läuft laut Trend der letzten 6 Stunden in weniger als 7 Tagen voll.'
+          description: >-
+            Prüfen auf homie: df -h {{ $labels.mountpoint }}. Im Dashboard „Node Exporter Full“
+            den Verlauf des freien Platzes ansehen.
+
+      # Fehlgeschlagene Backups und Pruefungen meldet kopia-notify mit Log (F6).
+      - uid: host-systemd-unit-failed
+        title: systemd-Unit fehlgeschlagen
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'node_systemd_unit_state{state="failed", name!~"kopia-(backup@.+|verify)[.]service"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: warnung
+        annotations:
+          summary: 'Die systemd-Unit {{ $labels.name }} ist fehlgeschlagen.'
+          description: >-
+            Prüfen auf homie: systemctl status {{ $labels.name }} und
+            journalctl -u {{ $labels.name }} -n 30. Überwacht werden kopia-*, docker, ssh,
+            prometheus-node-exporter und die Mounts unter /mnt/diskstation.
+
+      - uid: host-oom-kill
+        title: Prozess wegen Speichermangel beendet
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'increase(node_vmstat_oom_kill[10m])'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warnung
+        annotations:
+          summary: 'Der Kernel hat in den letzten 10 Minuten einen Prozess wegen Speichermangel beendet (OOM-Kill).'
+          description: >-
+            Prüfen auf homie: journalctl -k --since -1h | grep -i oom und
+            docker ps -a --filter status=exited. Häufig betroffen: Immich (Machine Learning),
+            Paperless (OCR), Tika.
+
+  - orgId: 1
+    name: dienste
+    folder: Dienste
+    interval: 1m
+    rules:
+      - uid: dienste-http-down
+        title: Dienst nicht erreichbar
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'probe_success{job="blackbox-http"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: kritisch
+        annotations:
+          __dashboardUid__: dienste
+          __panelId__: "2"
+          summary: '{{ $labels.service }} ist seit 5 Minuten nicht erreichbar ({{ $labels.instance }}).'
+          description: >-
+            Geprüft wird der ganze Weg: DNS (AdGuard), Caddy und der Dienst. Prüfen in Komodo
+            (Stack-Status) und auf homie: docker ps --filter name={{ $labels.service }}.
+            Sind alle Dienste betroffen, zuerst AdGuard und Caddy prüfen.
+
+      - uid: dienste-dns-down
+        title: DNS (AdGuard) ausgefallen
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'probe_success{job="blackbox-dns"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels:
+          severity: kritisch
+        annotations:
+          __dashboardUid__: dienste
+          __panelId__: "3"
+          summary: 'AdGuard beantwortet DNS-Anfragen seit 5 Minuten nicht korrekt.'
+          description: >-
+            Ohne DNS funktioniert im Heimnetz kaum etwas. Prüfen auf homie:
+            docker ps --filter name=adguard und dig @192.168.178.31 paperless.homie.box.
+
+      - uid: dienste-ping-down
+        title: Gerät nicht per Ping erreichbar
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'probe_success{job="blackbox-icmp"}'
+              instant: true
+              range: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              datasource: { type: __expr__, uid: __expr__ }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              datasource: { type: __expr__, uid: __expr__ }
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        noDataState: OK
+        execErrState: Error
+        for: 10m
+        labels:
+          severity: kritisch
+        annotations:
+          __dashboardUid__: dienste
+          __panelId__: "4"
+          summary: '{{ $labels.service }} ({{ $labels.instance }}) antwortet seit 10 Minuten nicht auf Ping.'
+          description: >-
+            Ist die Diskstation betroffen, scheitern Paperless, Immich und das Backup. Prüfen:
+            Strom und Netzwerk am Gerät, DSM-Oberfläche erreichbar?

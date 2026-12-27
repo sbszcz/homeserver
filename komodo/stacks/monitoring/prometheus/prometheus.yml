@@ -18,3 +18,66 @@ scrape_configs:
   - job_name: grafana
     static_configs:
       - targets: ["grafana:3000"]
+
+  # blackbox_exporter selbst (laeuft im Host-Netzwerk).
+  - job_name: blackbox
+    static_configs:
+      - targets: ["host.docker.internal:9115"]
+        labels:
+          instance: homie
+
+  # HTTP-Checks ueber Caddy (DNS + Caddy + App). NAS-Ruhe (R4): nur Endpunkte, die keine
+  # Medien lesen. Neue Ziele nur nach derselben Pruefung aufnehmen.
+  - job_name: blackbox-http
+    scrape_interval: 60s
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ["http://paperless.homie.box/accounts/login/"]
+        labels: { service: paperless }
+      - targets: ["http://immich.homie.box/api/server/ping"]
+        labels: { service: immich }
+      - targets: ["http://homeassistant.homie.box/manifest.json"]
+        labels: { service: homeassistant }
+      - targets: ["http://adguard.homie.box/login.html"]
+        labels: { service: adguard }
+      - targets: ["http://komodo.homie.box/"]
+        labels: { service: komodo }
+      - targets: ["http://kopia.homie.box/"]
+        labels: { service: kopia, __param_module: http_auth }
+      - targets: ["http://apprise.homie.box/status"]
+        labels: { service: apprise }
+      - targets: ["http://grafana.homie.box/api/health"]
+        labels: { service: grafana }
+    relabel_configs: &blackbox_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: host.docker.internal:9115
+
+  # AdGuard muss *.homie.box aufloesen.
+  - job_name: blackbox-dns
+    scrape_interval: 60s
+    metrics_path: /probe
+    params:
+      module: [dns_homie]
+    static_configs:
+      - targets: ["192.168.178.31:53"]
+        labels: { service: adguard-dns }
+    relabel_configs: *blackbox_relabel
+
+  # Ping. Zur Diskstation bewusst nur ICMP: kein Plattenzugriff (NAS-Ruhe, R3, F11).
+  - job_name: blackbox-icmp
+    scrape_interval: 60s
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    static_configs:
+      - targets: ["diskstation"]
+        labels: { service: diskstation }
+      - targets: ["192.168.178.1"]
+        labels: { service: fritzbox }
+    relabel_configs: *blackbox_relabel

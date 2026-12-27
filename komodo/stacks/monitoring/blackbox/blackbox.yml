@@ -1,0 +1,39 @@
+---
+# Module des blackbox_exporter.
+# NAS-Ruhe: Zur Diskstation nur Ping; HTTP-Checks nur auf Endpunkte, die keine
+# Medien lesen. Die Ziele stehen in prometheus/prometheus.yml (Jobs blackbox-*).
+modules:
+  # Erwartet 2xx (Weiterleitungen werden verfolgt).
+  http_2xx:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+
+  # Fuer Dienste mit Basic-Auth (Kopia-UI): 401 heisst "laeuft und fragt nach Login".
+  http_auth:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200, 401]
+
+  # AdGuard muss *.homie.box auf homie aufloesen.
+  dns_homie:
+    prober: dns
+    timeout: 5s
+    dns:
+      preferred_ip_protocol: ip4
+      transport_protocol: udp
+      query_name: paperless.homie.box
+      query_type: A
+      valid_rcodes: [NOERROR]
+      validate_answer_rrs:
+        fail_if_not_matches_regexp:
+          - ".*192\\.168\\.178\\.31"
+
+  icmp:
+    prober: icmp
+    timeout: 5s
+    icmp:
+      preferred_ip_protocol: ip4
