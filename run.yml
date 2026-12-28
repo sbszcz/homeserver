@@ -20,5 +20,6 @@
     - role: adguard_prepare
     - role: apprise_prepare
     - role: caddy_prepare
+    - role: yuvomi_prepare
 
     - role: komodo

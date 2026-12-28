@@ -1,0 +1,55 @@
+---
+# Yuvomi, Familienplaner (plan/yuvomi-lokal.md). Aufruf ueber Caddy unter
+# https://yuvomi.homie.box (lokale CA); der Host-Port ist nur das Ziel fuer Caddy.
+services:
+  yuvomi:
+    # Gepinnt: Migrationen laufen nur vorwaerts, ein aelteres Image startet nicht auf
+    # einer neueren Datenbank. Updates bewusst per Commit, vorher Backup.
+    image: ghcr.io/ulsklyc/yuvomi:2.103.0
+    container_name: yuvomi
+    restart: unless-stopped
+    ports:
+      # 3000 belegt AdGuard, 3001 Grafana.
+      - "3002:3000"
+    volumes:
+      - /container_data/yuvomi/data:/data
+      - /container_data/yuvomi/backups:/backups
+      - /container_data/yuvomi/modules:/app/modules
+      - /container_data/yuvomi/documents:/documents
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Berlin
+      DB_PATH: /data/yuvomi.db
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: "7"
+      MODULES_DIR: /app/modules
+      BASE_URL: https://yuvomi.homie.box
+      # Hinter Caddy mit HTTPS. Nur Docker-Netze gelten als Proxy, damit ein direkter
+      # Aufruf von http://homie:3002 keinen X-Forwarded-For-Header faelschen kann.
+      SESSION_SECURE: "true"
+      TRUST_PROXY: 172.16.0.0/12
+      # Passkeys haengen am Hostnamen; erst mit der echten Domain (Teil 2) einschalten.
+      PASSKEYS_ENABLED: "false"
+      SESSION_SECRET_FILE: /run/secrets/session_secret
+      DB_ENCRYPTION_KEY_FILE: /run/secrets/db_encryption_key
+    secrets:
+      - session_secret
+      - db_encryption_key
+    healthcheck:
+      # Das Image enthaelt weder curl noch wget, daher wie im Upstream-Compose per Node.
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('http').get('http://localhost:3000/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# Dateien schreibt roles/yuvomi_prepare (Besitzer uid 1000, 0600).
+secrets:
+  session_secret:
+    file: /container_data/yuvomi/secrets/session_secret
+  db_encryption_key:
+    file: /container_data/yuvomi/secrets/db_encryption_key

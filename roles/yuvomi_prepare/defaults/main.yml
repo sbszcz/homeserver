@@ -1,0 +1,9 @@
+---
+yuvomi_data_dir: "/home/{{ host_user }}/{{ container_data }}/yuvomi"
+yuvomi_secrets_dir: "/home/{{ host_user }}/{{ container_data }}/yuvomi/secrets"
+
+# Fester Nutzer "node" im Image ghcr.io/ulsklyc/yuvomi. Der Entrypoint macht beim Start
+# "chown -R node:node" auf die Daten-Volumes und liest die Secret-Dateien als dieser
+# Nutzer (nicht als root).
+yuvomi_uid: "1000"
+yuvomi_gid: "1000"

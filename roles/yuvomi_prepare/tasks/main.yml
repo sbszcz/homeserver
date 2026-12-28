@@ -1,0 +1,52 @@
+---
+- name: "Create yuvomi data folder"
+  ansible.builtin.file:
+    path: "{{ yuvomi_data_dir }}"
+    state: directory
+    owner: "{{ host_user }}"
+    group: "{{ host_user }}"
+    mode: "0755"
+
+# Gleicher Besitzer wie nach dem chown des Entrypoints, sonst meldet jeder Playbook-Lauf
+# eine Aenderung.
+- name: "Create yuvomi sub folders"
+  ansible.builtin.file:
+    path: "{{ yuvomi_data_dir }}/{{ sub_directory }}"
+    state: directory
+    owner: "{{ yuvomi_uid }}"
+    group: "{{ yuvomi_gid }}"
+    mode: "0755"
+  loop:
+    - data
+    - backups
+    - modules
+    - documents
+  loop_control:
+    loop_var: sub_directory
+
+- name: "Create yuvomi secrets folder"
+  ansible.builtin.file:
+    path: "{{ yuvomi_secrets_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# Abweichend von der Repo-Konvention (root): Yuvomi liest die _FILE-Secrets als Nutzer
+# node (uid 1000). Eine root-Datei mit 0600 bricht den Start mit EACCES ab, eine
+# weltlesbare Datei erzeugt eine Warnung im Log.
+- name: "Write yuvomi docker secrets"
+  ansible.builtin.copy:
+    content: "{{ secret_item.value }}"
+    dest: "{{ yuvomi_secrets_dir }}/{{ secret_item.name }}"
+    owner: "{{ yuvomi_uid }}"
+    group: "{{ yuvomi_gid }}"
+    mode: "0600"
+  no_log: true
+  loop:
+    - name: session_secret
+      value: "{{ yuvomi_session_secret }}"
+    - name: db_encryption_key
+      value: "{{ yuvomi_db_encryption_key }}"
+  loop_control:
+    loop_var: secret_item

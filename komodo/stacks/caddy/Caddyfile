@@ -60,3 +60,9 @@ tls-test.homie.box {
 	tls internal
 	respond "TLS ok"
 }
+
+# leitet Caddy automatisch auf HTTPS um.
+yuvomi.homie.box {
+	tls internal
+	reverse_proxy host.docker.internal:3002
+}

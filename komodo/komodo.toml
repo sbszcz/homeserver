@@ -106,6 +106,17 @@ run_directory = "komodo/stacks/monitoring"
 file_paths = ["compose.yaml"]
 force_recreate = true
 
+# Yuvomi (plan/yuvomi-lokal.md). Host-Vorbereitung in roles/yuvomi_prepare.
+[[stack]]
+name = "yuvomi"
+deploy = true
+[stack.config]
+server = "homie"
+poll_for_updates = true
+linked_repo = "homeserver"
+run_directory = "komodo/stacks/yuvomi"
+file_paths = ["compose.yaml"]
+
 [[alerter]]
 name = "apprise"
 [alerter.config]
