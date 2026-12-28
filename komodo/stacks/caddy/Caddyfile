@@ -1,3 +1,20 @@
+{
+	# Lokale CA fuer "tls internal" (plan/yuvomi-lokal.md, Inkrement 1). Die Root-CA kommt
+	# aus dem Vault (roles/caddy_prepare) und ist auf homie.box beschraenkt (Name
+	# Constraint). Zwischen- und Serverzertifikate erzeugt und erneuert Caddy selbst.
+	# Caddy liest die Root-CA nur beim Start: nach Aenderungen den Stack neu starten.
+	skip_install_trust
+	pki {
+		ca local {
+			name "Homie Local CA"
+			root {
+				cert /etc/caddy/pki/root.crt
+				key /etc/caddy/pki/root.key
+			}
+		}
+	}
+}
+
 http://paperless.homie.box {
 	reverse_proxy host.docker.internal:8010
 }
@@ -28,4 +45,18 @@ http://apprise.homie.box {
 
 http://grafana.homie.box {
 	reverse_proxy host.docker.internal:3001
+}
+
+# Download des oeffentlichen CA-Zertifikats fuer die Geraete. Bewusst HTTP: Vor der
+# Installation vertraut das Geraet der CA noch nicht. Fingerabdruck immer abgleichen.
+http://ca.homie.box {
+	root * /srv/ca
+	header /homie-root-ca.crt Content-Type application/x-x509-ca-cert
+	file_server
+}
+
+# Testseite fuer die lokale CA, unabhaengig von einer App.
+tls-test.homie.box {
+	tls internal
+	respond "TLS ok"
 }

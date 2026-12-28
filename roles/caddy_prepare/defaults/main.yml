@@ -1,0 +1,10 @@
+---
+caddy_data_dir: "/home/{{ host_user }}/{{ container_data }}/caddy"
+
+# Lokale Root-CA fuer "tls internal" (plan/yuvomi-lokal.md, Inkrement 1).
+# pki:       Zertifikat und privater Schluessel, nur fuer den Caddy-Container (root, 0700).
+# ca-public: nur das oeffentliche Zertifikat, ausgeliefert unter http://ca.homie.box und
+#            spaeter vom blackbox-Exporter fuer die HTTPS-Checks genutzt.
+caddy_pki_dir: "{{ caddy_data_dir }}/pki"
+caddy_ca_public_dir: "{{ caddy_data_dir }}/ca-public"
+caddy_ca_cert_name: homie-root-ca.crt

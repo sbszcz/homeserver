@@ -19,5 +19,6 @@
     - role: immich_prepare
     - role: adguard_prepare
     - role: apprise_prepare
+    - role: caddy_prepare
 
     - role: komodo

@@ -1,13 +1,22 @@
 ---
 services:
   caddy:
-    image: caddy:2
+    # Gepinnt, damit sich die Konfiguration der lokalen CA (pki-Block im Caddyfile) nicht
+    # durch ein unbemerktes Update aendert. Updates bewusst per Commit.
+    image: caddy:2.11.9
     container_name: caddy
     restart: unless-stopped
     ports:
       - "80:80"
+      - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Lokale Root-CA fuer "tls internal" (roles/caddy_prepare). Zwischen- und
+      # Serverzertifikate erzeugt Caddy selbst und legt sie in caddy-data ab.
+      - /container_data/caddy/pki:/etc/caddy/pki:ro
+      # Nur das oeffentliche CA-Zertifikat, ausgeliefert unter http://ca.homie.box.
+      - /container_data/caddy/ca-public:/srv/ca:ro
       - caddy-data:/data
       - caddy-config:/config
     extra_hosts:

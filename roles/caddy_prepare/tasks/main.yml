@@ -1,0 +1,53 @@
+---
+- name: "Create caddy data folder"
+  ansible.builtin.file:
+    path: "{{ caddy_data_dir }}"
+    state: directory
+    owner: "{{ host_user }}"
+    group: "{{ host_user }}"
+    mode: "0755"
+
+# Caddy liest Root-Zertifikat und -Schluessel nur beim Start. Nach einem Wechsel der CA
+# den Stack caddy neu starten.
+- name: "Create caddy pki folder"
+  ansible.builtin.file:
+    path: "{{ caddy_pki_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: "Write caddy local root CA certificate"
+  ansible.builtin.copy:
+    src: "{{ caddy_ca_cert_name }}"
+    dest: "{{ caddy_pki_dir }}/root.crt"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: "Write caddy local root CA key"
+  ansible.builtin.copy:
+    content: "{{ caddy_local_ca_key }}"
+    dest: "{{ caddy_pki_dir }}/root.key"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+# Bewusst getrennt vom pki-Ordner: Hier liegt nie ein Schluessel, der Ordner wird
+# oeffentlich ausgeliefert.
+- name: "Create caddy public CA folder"
+  ansible.builtin.file:
+    path: "{{ caddy_ca_public_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Publish caddy local root CA certificate"
+  ansible.builtin.copy:
+    src: "{{ caddy_ca_cert_name }}"
+    dest: "{{ caddy_ca_public_dir }}/{{ caddy_ca_cert_name }}"
+    owner: root
+    group: root
+    mode: "0644"
